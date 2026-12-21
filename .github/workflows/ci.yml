@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install plotting dependencies
+        run: pip install matplotlib numpy
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests
+
+      - name: Check Python and Bash syntax
+        run: |
+          python3 -m py_compile analysis/*.py triton/fused_rmsnorm.py tests/*.py
+          bash -n scripts/*.sh
+
+      - name: Regenerate plots from committed CSVs
+        run: python3 analysis/plot_all.py
