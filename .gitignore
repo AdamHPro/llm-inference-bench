@@ -1,0 +1,14 @@
+# Downloaded GGUF / HF models
+models/
+*.gguf
+
+# Raw profiler traces (keep parsed CSVs only)
+results/amd_mi300x/raw_trace/
+*.json.gz
+*.pt.trace.json
+
+# Python & OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
