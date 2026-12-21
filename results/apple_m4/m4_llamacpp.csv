@@ -1,0 +1,4 @@
+device,model,quant,size_gb,prefill_tok_s,decode_tok_s,max_decode_tok_s,mbu_pct
+Apple_M4_16GB,Qwen2.5-1.5B,FP16,3.56,936.68,31.23,33.70,92.7
+Apple_M4_16GB,Qwen2.5-1.5B,Q8_0,1.89,899.73,54.42,63.34,85.9
+Apple_M4_16GB,Qwen2.5-1.5B,Q4_K_M,1.12,874.02,82.37,107.40,76.7

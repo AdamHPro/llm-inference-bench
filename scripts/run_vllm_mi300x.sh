@@ -51,7 +51,7 @@ run_config() {
             --result-dir "${TMP_JSON_DIR}" \
             --result-filename "${name}_qps${qps}.json"
 
-        python3 - "${out_json}" "${name}" "${qps}" "${weight_gb}" "${CSV}" <<'PY'
+        PYTHONPATH="." python3 - "${out_json}" "${name}" "${qps}" "${weight_gb}" "${CSV}" <<'PY'
 import json, sys
 from analysis.metrics import compute_mbu
 
