@@ -32,7 +32,7 @@ def plot_m4_llamacpp():
         return
 
     quants = [r["quant"] for r in rows]
-    sizes = [float(r["size_gb"]) for r in rows]
+    streamed = [float(r["streamed_gb"]) for r in rows]
     prefill = [float(r["prefill_tok_s"]) for r in rows]
     decode = [float(r["decode_tok_s"]) for r in rows]
     ceilings = [float(r["max_decode_tok_s"]) for r in rows]
@@ -43,9 +43,9 @@ def plot_m4_llamacpp():
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.6))
 
-    # Left: Measured decode speed vs theoretical memory ceiling (120 GB/s / size)
+    # Left: Measured decode speed vs theoretical memory ceiling (120 GB/s / streamed weights)
     b1 = ax1.bar(x - w / 2, decode, w, label="Measured decode (tg128)", color="#2563EB")
-    b2 = ax1.bar(x + w / 2, ceilings, w, label="Memory ceiling (120 GB/s / size)", color="#CBD5E1")
+    b2 = ax1.bar(x + w / 2, ceilings, w, label="Memory ceiling (120 GB/s / streamed)", color="#CBD5E1")
 
     for bars in (b1, b2):
         for bar in bars:
@@ -54,9 +54,9 @@ def plot_m4_llamacpp():
                      ha="center", va="bottom", fontsize=9, fontweight="bold")
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels([f"{q}\n({s:.2f} GB)" for q, s in zip(quants, sizes)])
+    ax1.set_xticklabels([f"{q}\n({s:.2f} GB)" for q, s in zip(quants, streamed)])
     ax1.set_ylabel("Decode throughput (tokens/s)")
-    ax1.set_title("Apple M4 (16 GB) — Decode vs Memory Ceiling\nQwen2.5-1.5B (batch = 1)")
+    ax1.set_title("Apple M4 (16 GB) — Decode vs Memory Ceiling\nQwen2.5-1.5B (batch = 1, excl. token_embd)")
     ax1.set_ylim(0, max(ceilings) * 1.25)
     ax1.legend(loc="upper left", fontsize=8.8)
 
@@ -70,8 +70,8 @@ def plot_m4_llamacpp():
     ax2.set_xticks(x)
     ax2.set_xticklabels(quants)
     ax2.set_ylabel("Model Bandwidth Utilization (%)")
-    ax2.set_title("Memory Bandwidth Utilization (120 GB/s peak)\nSmaller weights -> linear decode speedup")
-    ax2.set_ylim(0, 108)
+    ax2.set_title("Memory Bandwidth Utilization (120 GB/s peak)\nStreamed weights only (excl. token_embd)")
+    ax2.set_ylim(0, 102)
 
     plt.tight_layout()
     plt.savefig(os.path.join(FIG_DIR, "m4_quantization_mbu.png"), dpi=160)

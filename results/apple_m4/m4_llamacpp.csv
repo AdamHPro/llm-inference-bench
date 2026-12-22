@@ -1,4 +1,4 @@
-device,model,quant,size_gb,prefill_tok_s,decode_tok_s,max_decode_tok_s,mbu_pct
-Apple_M4_16GB,Qwen2.5-1.5B,FP16,3.56,936.68,31.23,33.70,92.7
-Apple_M4_16GB,Qwen2.5-1.5B,Q8_0,1.89,899.73,54.42,63.34,85.9
-Apple_M4_16GB,Qwen2.5-1.5B,Q4_K_M,1.12,874.02,82.37,107.40,76.7
+device,model,quant,file_size_gb,streamed_gb,prefill_tok_s,decode_tok_s,max_decode_tok_s,mbu_pct
+Apple_M4_16GB,Qwen2.5-1.5B,FP16,3.56,3.09,936.68,31.23,38.86,80.4
+Apple_M4_16GB,Qwen2.5-1.5B,Q8_0,1.89,1.64,899.73,54.42,73.14,74.4
+Apple_M4_16GB,Qwen2.5-1.5B,Q4_K_M,1.12,0.98,874.02,82.37,122.44,67.3

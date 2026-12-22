@@ -12,7 +12,7 @@ PEAK_BW_GBS="${PEAK_BW_GBS:-120.0}" # Apple M4 unified memory bandwidth (GB/s)
 
 mkdir -p "${MODEL_DIR}" "${OUT_DIR}"
 rm -f "${CSV}"
-echo "device,model,quant,size_gb,prefill_tok_s,decode_tok_s,max_decode_tok_s,mbu_pct" > "${CSV}"
+echo "device,model,quant,file_size_gb,streamed_gb,prefill_tok_s,decode_tok_s,max_decode_tok_s,mbu_pct" > "${CSV}"
 
 download_if_missing() {
     local file="$1"
@@ -33,21 +33,22 @@ run_one() {
 
     RAW_JSON="${raw_json}" PYTHONPATH="." python3 - "${quant}" "${MODEL_DIR}/${file}" "${PEAK_BW_GBS}" "${CSV}" <<'PY'
 import json, os, sys
-from analysis.metrics import compute_mbu, max_decode_tps
+from analysis.metrics import compute_mbu, gguf_decode_weight_gb, max_decode_tps
 
 quant, path, peak_bw, csv_path = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
 rows = json.loads(os.environ["RAW_JSON"])
 
-size_gb = os.path.getsize(path) / 1e9
+file_size_gb = os.path.getsize(path) / 1e9
+streamed_gb = gguf_decode_weight_gb(path)
 prefill_tps = next(r["avg_ts"] for r in rows if r["n_prompt"] > 0)
 decode_tps = next(r["avg_ts"] for r in rows if r["n_gen"] > 0)
-ceiling = max_decode_tps(size_gb, peak_bw)
-mbu = compute_mbu(size_gb, decode_tps, peak_bw)
+ceiling = max_decode_tps(streamed_gb, peak_bw)
+mbu = compute_mbu(streamed_gb, decode_tps, peak_bw)
 
-print(f"  {quant:6s} ({size_gb:.2f} GB) | prefill: {prefill_tps:7.1f} tok/s | decode: {decode_tps:6.1f} tok/s | MBU: {mbu:5.1f}% (ceiling {ceiling:.1f})")
+print(f"  {quant:6s} (streamed {streamed_gb:.2f} / {file_size_gb:.2f} GB) | prefill: {prefill_tps:7.1f} tok/s | decode: {decode_tps:6.1f} tok/s | MBU: {mbu:5.1f}% (ceiling {ceiling:.1f})")
 
 with open(csv_path, "a") as f:
-    f.write(f"Apple_M4_16GB,Qwen2.5-1.5B,{quant},{size_gb:.2f},{prefill_tps:.2f},{decode_tps:.2f},{ceiling:.2f},{mbu:.1f}\n")
+    f.write(f"Apple_M4_16GB,Qwen2.5-1.5B,{quant},{file_size_gb:.2f},{streamed_gb:.2f},{prefill_tps:.2f},{decode_tps:.2f},{ceiling:.2f},{mbu:.1f}\n")
 PY
 }
 
