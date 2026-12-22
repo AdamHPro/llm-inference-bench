@@ -11,14 +11,16 @@ Generating text with a Transformer has two very different phases:
 
 ## 2. MBU (Model Bandwidth Utilization)
 
-Because batch-1 decode reads all model weights once per token, the theoretical speed limit is simply:
+Because batch-1 decode reads all active layer weights (plus `output.weight` / `lm_head`) once per token, the theoretical speed limit is:
 
-$$\text{Max Decode (tok/s)} \approx \frac{\text{Memory Bandwidth (GB/s)}}{\text{Model Size (GB)}}$$
+$$\text{Max Decode (tok/s)} \approx \frac{\text{Memory Bandwidth (GB/s)}}{\text{Streamed Weights (GB)}}$$
 
-For example, a **1.12 GB** Q4 model on an Apple M4 (**120 GB/s**) cannot exceed ~**107 tok/s** at batch 1.
+Note that `token_embd.weight` is **excluded** from streamed weights: during decode, the model only looks up a single row (~3 KB) for the current token instead of scanning the full embedding table. Counting the raw file size would artificially inflate MBU (on `Qwen2.5-1.5B` FP16, `token_embd.weight` is 0.47 GB out of 3.56 GB).
+
+For example, **0.98 GB** of streamed `Q4_K_M` weights on an Apple M4 (**120 GB/s**) cannot exceed ~**122 tok/s** at batch 1.
 **MBU** measures how close we get to that ceiling:
 
-$$\text{MBU} = \frac{\text{Model Size (GB)} \times \text{Measured Decode (tok/s)}}{\text{Memory Bandwidth (GB/s)}}$$
+$$\text{MBU} = \frac{\text{Streamed Weights (GB)} \times \text{Measured Decode (tok/s)}}{\text{Memory Bandwidth (GB/s)}}$$
 
 This also explains why quantization (`FP16 -> Q8 -> Q4` or `BF16 -> FP8`) speeds up decode almost linearly: smaller weights mean fewer bytes moved per token.
 

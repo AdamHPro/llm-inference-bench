@@ -10,20 +10,22 @@ Built as a practical companion to [`cross-arch-gemm`](https://github.com/AdamHPr
 
 ## 1. Local Baseline: Quantization & MBU on Apple M4 (16 GB)
 
-To verify why batch-1 decode is memory-bandwidth bound, I benchmarked `Qwen2.5-1.5B-Instruct` with `llama.cpp` (`llama-bench`, Metal backend) at three precisions against Apple M4's **120 GB/s** unified memory bandwidth:
+To verify why batch-1 decode is memory-bandwidth bound, I benchmarked `Qwen2.5-1.5B-Instruct` with `llama.cpp` (`llama-bench`, Metal backend) at three precisions against Apple M4's **120 GB/s** unified memory bandwidth.
 
-| Quantization | Weight Size | Prefill (`pp512`) | Decode (`tg128`) | Ceiling (`120 GB/s / size`) | MBU |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `FP16` | 3.56 GB | 936.7 tok/s | 31.2 tok/s | 33.7 tok/s | **92.7%** |
-| `Q8_0` | 1.89 GB | 899.7 tok/s | 54.4 tok/s | 63.3 tok/s | **85.9%** |
-| `Q4_K_M` | 1.12 GB | 874.0 tok/s | **82.4 tok/s** | 107.4 tok/s | **76.7%** |
+Because `token_embd.weight` is only indexed by a single row (~3 KB) per generated token rather than streamed in full, the GGUF parser in `analysis/metrics.py` excludes it from the streamed weight size (keeping all transformer layers + `output.weight`):
+
+| Quantization | File Size | Streamed Weights | Prefill (`pp512`) | Decode (`tg128`) | Ceiling (`120 GB/s / streamed`) | MBU |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `FP16` | 3.56 GB | 3.09 GB | 936.7 tok/s | 31.2 tok/s | 38.9 tok/s | **80.4%** |
+| `Q8_0` | 1.89 GB | 1.64 GB | 899.7 tok/s | 54.4 tok/s | 73.1 tok/s | **74.4%** |
+| `Q4_K_M` | 1.12 GB | 0.98 GB | 874.0 tok/s | **82.4 tok/s** | 122.4 tok/s | **67.3%** |
 
 ![Apple M4 Quantization and MBU](figures/m4_quantization_mbu.png)
 
 What the numbers show:
-- **Decode scales almost linearly with weight size** (`31.2 -> 82.4 tok/s`, **2.64x faster** from `FP16` to `Q4_K_M`), because each generated token streams the entire model from memory.
+- **Decode scales almost linearly with weight size** (`31.2 -> 82.4 tok/s`, **2.64x faster** from `FP16` to `Q4_K_M`), because each generated token streams all layer weights and `lm_head` from memory.
 - **Prefill barely moves** (`937 -> 874 tok/s`) because processing 512 tokens at once is compute-bound, and 4-bit weights add a small dequantization cost.
-- **FP16 reaches 92.7% MBU**, close to the hardware bandwidth ceiling; `Q4_K_M` sits slightly lower (76.7%) due to on-the-fly 4-bit unpacking overhead.
+- **FP16 reaches 80.4% MBU** on Apple M4 Metal; `Q4_K_M` drops slightly to **67.3% MBU** due to on-the-fly 4-bit unpacking overhead.
 
 ---
 
