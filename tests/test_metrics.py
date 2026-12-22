@@ -1,23 +1,51 @@
+import os
+import struct
+import tempfile
 import unittest
-from analysis.metrics import compute_mbu, kv_cache_gb, max_decode_tps
+
+from analysis.metrics import compute_mbu, gguf_decode_weight_gb, kv_cache_gb, max_decode_tps
 from analysis.parse_trace import summarize_trace
+
+
+def _write_gguf_str(buf: bytearray, text: str):
+    raw = text.encode("utf-8")
+    buf += struct.pack("<Q", len(raw)) + raw
 
 
 class TestMetrics(unittest.TestCase):
     def test_mbu_and_ceiling(self):
-        # 1.0 GB Q4 model on Apple M4 (120 GB/s): 90 tok/s -> 75% MBU
-        self.assertAlmostEqual(compute_mbu(1.0, 90.0, 120.0), 75.0)
+        # 3.0877 GB streamed FP16 weights on Apple M4 (120 GB/s): 31.23 tok/s -> ~80.4% MBU
+        self.assertAlmostEqual(compute_mbu(3.0877, 31.23, 120.0), 80.357, places=2)
         self.assertAlmostEqual(max_decode_tps(1.0, 120.0), 120.0)
 
     def test_kv_cache_qwen7b(self):
         # Qwen2.5-7B: 28 layers, 4 KV heads, head_dim=128, FP16 (2 bytes)
-        # batch=32, seq_len=4096 -> ~7.52 GB
         gb = kv_cache_gb(batch=32, seq_len=4096, num_layers=28, kv_heads=4, head_dim=128, bytes_per_elem=2)
         self.assertAlmostEqual(gb, 7.516192768, places=4)
 
-        # FP8 KV-cache cuts memory exactly in half
         gb_fp8 = kv_cache_gb(batch=32, seq_len=4096, num_layers=28, kv_heads=4, head_dim=128, bytes_per_elem=1)
         self.assertAlmostEqual(gb_fp8, gb / 2.0, places=6)
+
+    def test_gguf_excludes_token_embd(self):
+        # Minimal GGUF v3 header with 2 FP16 tensors:
+        #   token_embd.weight: 1000 x 1000 FP16 (2 MB) -> excluded
+        #   output.weight:     1000 x 1000 FP16 (2 MB) -> included
+        buf = bytearray(b"GGUF")
+        buf += struct.pack("<IQQ", 3, 2, 0)  # version=3, n_tensors=2, n_kv=0
+
+        for name in ("token_embd.weight", "output.weight"):
+            _write_gguf_str(buf, name)
+            buf += struct.pack("<IQQ", 2, 1000, 1000)  # ndims=2, dims=(1000, 1000)
+            buf += struct.pack("<IQ", 1, 0)            # type=1 (F16), offset=0
+
+        with tempfile.NamedTemporaryFile(suffix=".gguf", delete=False) as tmp:
+            tmp.write(buf)
+            path = tmp.name
+        try:
+            gb = gguf_decode_weight_gb(path)
+            self.assertAlmostEqual(gb, 0.002, places=6)  # only output.weight (2 MB)
+        finally:
+            os.remove(path)
 
     def test_trace_parser(self):
         fake_events = [
