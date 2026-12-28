@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/AdamHPro/llm-inference-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/AdamHPro/llm-inference-bench/actions/workflows/ci.yml)
 
-Small, self-contained benchmark repo to study what actually limits LLM inference speed: **memory bandwidth during decode**, **serving settings in vLLM**, and **kernel fusion in Triton**.
+Self-contained benchmark repo to study what actually limits LLM inference speed: **memory bandwidth during decode**, **serving settings in vLLM**, and **kernel fusion in Triton**.
 
 Built as a practical companion to [`cross-arch-gemm`](https://github.com/AdamHPro/cross-arch-gemm).
 
