@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Capture a short PyTorch profiler trace from vLLM (prefill + decode) on MI300X,
-# then summarize kernel time into results/amd_mi300x/profiler_breakdown.csv.
+# Capture a short PyTorch profiler trace from vLLM (prefill + decode) on NVIDIA L4,
+# then summarize kernel time into results/nvidia_l4/profiler_breakdown.csv.
 
 MODEL="${MODEL:-Qwen/Qwen2.5-7B-Instruct}"
 PORT="${PORT:-8000}"
-TRACE_DIR="results/amd_mi300x/raw_trace"
-OUT_CSV="results/amd_mi300x/profiler_breakdown.csv"
+TRACE_DIR="results/nvidia_l4/raw_trace"
+OUT_CSV="results/nvidia_l4/profiler_breakdown.csv"
 
 mkdir -p "${TRACE_DIR}"
 
 echo "=== Launching vLLM with PyTorch profiler enabled ==="
 VLLM_TORCH_PROFILER_DIR="${TRACE_DIR}" \
-    vllm serve "${MODEL}" --port "${PORT}" --dtype bfloat16 --enable-chunked-prefill \
-    > results/amd_mi300x/server_profile.log 2>&1 &
+    vllm serve "${MODEL}" \
+        --port "${PORT}" \
+        --dtype bfloat16 \
+        --max-model-len 4096 \
+        --gpu-memory-utilization 0.90 \
+        --enable-chunked-prefill \
+    > results/nvidia_l4/server_profile.log 2>&1 &
 PID=$!
 trap "kill ${PID} 2>/dev/null || true" EXIT
 

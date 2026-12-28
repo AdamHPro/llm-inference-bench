@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run 4 vLLM serving configs on AMD MI300X and write summary metrics to CSV.
-# Requires a ROCm container with vLLM installed and Qwen/Qwen2.5-7B-Instruct accessible.
+# Run 4 vLLM serving configs on an NVIDIA L4 (24 GB GDDR6, 300 GB/s, Ada sm_89)
+# and save summary metrics to CSV.
 
 MODEL="${MODEL:-Qwen/Qwen2.5-7B-Instruct}"
 PORT="${PORT:-8000}"
-OUT_DIR="results/amd_mi300x"
+PEAK_BW_GBS="${PEAK_BW_GBS:-300.0}"
+OUT_DIR="results/nvidia_l4"
 CSV="${OUT_DIR}/vllm_bench.csv"
 TMP_JSON_DIR="${OUT_DIR}/raw_bench_json"
 
@@ -14,8 +15,8 @@ mkdir -p "${OUT_DIR}" "${TMP_JSON_DIR}"
 rm -f "${CSV}"
 echo "config,qps,ttft_ms,tpot_ms,throughput_tok_s,mbu_pct" > "${CSV}"
 
-# Approximate model weight size in GB for batch-1 MBU calculation (MI300X HBM3 = 5300 GB/s)
-# Qwen2.5-7B: ~15.2 GB in BF16, ~7.6 GB in FP8.
+# Streamed decode weights for Qwen2.5-7B (excl. ~1.09 GB BF16 embed_tokens lookup):
+# ~14.1 GB in BF16, ~7.1 GB in FP8.
 run_config() {
     local name="$1"
     local weight_gb="$2"
@@ -23,7 +24,12 @@ run_config() {
     local extra_args=("$@")
 
     echo "=== Starting vLLM server: ${name} ==="
-    vllm serve "${MODEL}" --port "${PORT}" --disable-log-requests "${extra_args[@]}" \
+    vllm serve "${MODEL}" \
+        --port "${PORT}" \
+        --max-model-len 4096 \
+        --gpu-memory-utilization 0.90 \
+        --disable-log-requests \
+        "${extra_args[@]}" \
         > "${OUT_DIR}/server_${name}.log" 2>&1 &
     local pid=$!
     trap "kill ${pid} 2>/dev/null || true" EXIT
@@ -51,20 +57,19 @@ run_config() {
             --result-dir "${TMP_JSON_DIR}" \
             --result-filename "${name}_qps${qps}.json"
 
-        PYTHONPATH="." python3 - "${out_json}" "${name}" "${qps}" "${weight_gb}" "${CSV}" <<'PY'
+        PYTHONPATH="." python3 - "${out_json}" "${name}" "${qps}" "${weight_gb}" "${PEAK_BW_GBS}" "${CSV}" <<'PY'
 import json, sys
 from analysis.metrics import compute_mbu
 
-json_path, name, qps, weight_gb, csv_path = sys.argv[1:]
+json_path, name, qps, weight_gb, peak_bw, csv_path = sys.argv[1:]
 with open(json_path) as f:
     d = json.load(f)
 
 ttft = d.get("mean_ttft_ms", 0.0)
 tpot = d.get("mean_tpot_ms", 0.0)
 tps = d.get("output_throughput", 0.0)
-# Per-request decode speed at low QPS (1000 / TPOT_ms) for MBU estimate
 decode_tps_single = (1000.0 / tpot) if tpot > 0 else 0.0
-mbu = compute_mbu(float(weight_gb), decode_tps_single, peak_bw_gbs=5300.0)
+mbu = compute_mbu(float(weight_gb), decode_tps_single, peak_bw_gbs=float(peak_bw))
 
 with open(csv_path, "a") as out:
     out.write(f"{name},{qps},{ttft:.2f},{tpot:.2f},{tps:.2f},{mbu:.2f}\n")
@@ -76,9 +81,9 @@ PY
     trap - EXIT
 }
 
-run_config "bf16_eager" 15.2 --dtype bfloat16 --enforce-eager
-run_config "bf16_opt"   15.2 --dtype bfloat16 --enable-chunked-prefill
-run_config "fp8"         7.6 --quantization fp8 --enable-chunked-prefill
-run_config "fp8_kv"      7.6 --quantization fp8 --kv-cache-dtype fp8 --enable-chunked-prefill
+run_config "bf16_eager" 14.1 --dtype bfloat16 --enforce-eager
+run_config "bf16_opt"   14.1 --dtype bfloat16 --enable-chunked-prefill
+run_config "fp8"         7.1 --quantization fp8 --enable-chunked-prefill
+run_config "fp8_kv"      7.1 --quantization fp8 --kv-cache-dtype fp8 --enable-chunked-prefill
 
-echo "Saved vLLM results to ${CSV}"
+echo "Saved NVIDIA L4 vLLM results to ${CSV}"

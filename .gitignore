@@ -3,7 +3,9 @@ models/
 *.gguf
 
 # Raw profiler traces (keep parsed CSVs only)
-results/amd_mi300x/raw_trace/
+results/nvidia_l4/raw_trace/
+results/nvidia_l4/raw_bench_json/
+results/nvidia_l4/server_*.log
 *.json.gz
 *.pt.trace.json
 
