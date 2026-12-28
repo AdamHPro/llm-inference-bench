@@ -29,19 +29,19 @@ What the numbers show:
 
 ---
 
-## 2. AMD Instinct MI300X Suite (vLLM + Profiler + Triton)
+## 2. NVIDIA L4 Suite (vLLM + Profiler + Triton)
 
-The ROCm / MI300X scripts are ready to run in one cloud session (`Qwen/Qwen2.5-7B-Instruct`, 192 GB HBM3, 5.3 TB/s):
+The CUDA / NVIDIA L4 scripts are ready to run in one GPU session (`Qwen/Qwen2.5-7B-Instruct`, 24 GB GDDR6, 300 GB/s, Ada `sm_89` with native FP8 Tensor Cores):
 
-- **vLLM serving sweep (`scripts/run_vllm_mi300x.sh`):** benchmarks `vllm bench serve` across `QPS = 1, 4, 12` for 4 configurations:
-  1. `bf16_eager` (`--dtype bfloat16 --enforce-eager`) — baseline without HIP Graphs,
-  2. `bf16_opt` (HIP Graphs + `--enable-chunked-prefill`),
+- **vLLM serving sweep (`scripts/run_vllm_l4.sh`):** benchmarks `vllm bench serve` across `QPS = 1, 4, 12` for 4 configurations:
+  1. `bf16_eager` (`--dtype bfloat16 --enforce-eager`) — baseline without CUDA Graphs,
+  2. `bf16_opt` (CUDA Graphs + `--enable-chunked-prefill`),
   3. `fp8` (`--quantization fp8 --enable-chunked-prefill`),
   4. `fp8_kv` (`--quantization fp8 --kv-cache-dtype fp8 --enable-chunked-prefill`).
 - **Profiler breakdown (`scripts/run_vllm_profile.sh` + `analysis/parse_trace.py`):** captures a PyTorch profiler trace from vLLM (`VLLM_TORCH_PROFILER_DIR`) and groups GPU kernel time into GEMM, Attention, Norm/RoPE/Elementwise, and Other.
-- **Fused Triton kernel (`triton/fused_rmsnorm.py`):** fuses `x + residual` and `RMSNorm` into a single pass over HBM, validated against PyTorch (`max_abs_err < 1e-2` in FP16) and benchmarked in GB/s against PyTorch eager and `torch.compile`.
+- **Fused Triton kernel (`triton/fused_rmsnorm.py`):** fuses `x + residual` and `RMSNorm` into a single pass over VRAM, validated against PyTorch (`max_abs_err < 1e-2` in FP16) and benchmarked in GB/s against PyTorch eager and `torch.compile`.
 
-Once executed on MI300X, running `python3 analysis/plot_all.py` automatically generates `mi300x_vllm_pareto.png`, `mi300x_profiler_breakdown.png`, and `mi300x_triton_rmsnorm.png` from `results/amd_mi300x/`.
+Once executed on NVIDIA L4, running `python3 analysis/plot_all.py` automatically generates `l4_vllm_pareto.png`, `l4_profiler_breakdown.png`, and `l4_triton_rmsnorm.png` from `results/nvidia_l4/`.
 
 ---
 
@@ -55,12 +55,12 @@ python3 analysis/plot_all.py          # regenerates figures/m4_quantization_mbu.
 python3 -m unittest discover -s tests
 ```
 
-### On AMD Instinct MI300X (ROCm + vLLM)
+### On NVIDIA L4 (CUDA + vLLM, e.g. Google Colab)
 ```bash
-./scripts/run_vllm_mi300x.sh          # 4 vLLM configs -> results/amd_mi300x/vllm_bench.csv
+./scripts/run_vllm_l4.sh              # 4 vLLM configs -> results/nvidia_l4/vllm_bench.csv
 ./scripts/run_vllm_profile.sh         # trace capture + summary -> profiler_breakdown.csv
 python3 triton/fused_rmsnorm.py       # Triton vs PyTorch -> triton_rmsnorm.csv
-python3 analysis/plot_all.py          # generates all MI300X plots
+python3 analysis/plot_all.py          # generates all NVIDIA L4 plots
 ```
 
 ---
@@ -71,5 +71,5 @@ python3 analysis/plot_all.py          # generates all MI300X plots
 - `analysis/parse_trace.py` — parses vLLM/PyTorch JSON traces into 4 kernel categories.
 - `analysis/plot_all.py` — plots all available CSVs into `figures/`.
 - `triton/fused_rmsnorm.py` — fused `RMSNorm + Residual` kernel in Triton.
-- `scripts/` — runnable scripts for Apple M4 (`llama.cpp`) and MI300X (`vLLM`).
+- `scripts/` — runnable scripts for Apple M4 (`llama.cpp`) and NVIDIA L4 (`vLLM`).
 - `docs/CONCEPTS_EXPLAINED.md` — short notes on prefill/decode, MBU, TTFT/TPOT, FP8, and fusion.

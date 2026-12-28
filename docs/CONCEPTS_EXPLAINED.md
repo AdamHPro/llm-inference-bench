@@ -32,11 +32,11 @@ This also explains why quantization (`FP16 -> Q8 -> Q4` or `BF16 -> FP8`) speeds
 
 ## 4. The 4 vLLM Knobs Tested Here
 
-1. **HIP / CUDA Graphs:** capture the decode kernel sequence once and replay it as a single graph, removing CPU kernel-launch overhead between small ops.
+1. **CUDA Graphs:** capture the decode kernel sequence once and replay it as a single graph, removing CPU kernel-launch overhead between small ops.
 2. **Chunked Prefill:** split long prompts into smaller chunks so a long prompt does not stall decode steps for other users.
-3. **FP8 Weights & Activations:** halves weight memory traffic and uses hardware FP8 Matrix Cores on MI300X.
+3. **FP8 Weights & Activations:** halves weight memory traffic and uses native FP8 Tensor Cores on NVIDIA L4 (Ada `sm_89`).
 4. **FP8 KV-Cache:** halves KV-cache memory (`2 * batch * seq * layers * kv_heads * head_dim * bytes`), allowing larger batches or longer contexts before running out of VRAM.
 
 ## 5. Why Kernel Fusion Matters (`triton/fused_rmsnorm.py`)
 
-Elementwise layers like `x = x + residual` followed by `RMSNorm(x)` do very few FLOPs per byte. Running them separately forces the GPU to write `x + residual` out to HBM and immediately read it back. Fusing both into one Triton kernel keeps the intermediate tensor in registers/SRAM and cuts HBM traffic roughly in half.
+Elementwise layers like `x = x + residual` followed by `RMSNorm(x)` do very few FLOPs per byte. Running them separately forces the GPU to write `x + residual` out to VRAM and immediately read it back. Fusing both into one Triton kernel keeps the intermediate tensor in registers/SRAM and cuts memory traffic roughly in half.
