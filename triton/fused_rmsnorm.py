@@ -2,7 +2,7 @@
 Fused RMSNorm + Residual Add in Triton (y = RMSNorm(x + residual) * weight).
 
 In standard PyTorch eager mode, `x = x + residual` writes the full tensor back to
-HBM, then RMSNorm reads it again. Fusing both into one Triton kernel cuts memory
+VRAM, then RMSNorm reads it again. Fusing both into one Triton kernel cuts memory
 traffic from 4 tensor passes down to 2 reads + 2 writes (or 1 write if residual
 update is fused in-place).
 """
@@ -99,6 +99,6 @@ def benchmark(hidden_dim: int, csv_path: str):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--dim", type=int, default=4096)
-    p.add_argument("--csv", type=str, default="results/amd_mi300x/triton_rmsnorm.csv")
+    p.add_argument("--csv", type=str, default="results/nvidia_l4/triton_rmsnorm.csv")
     args = p.parse_args()
     benchmark(args.dim, args.csv)

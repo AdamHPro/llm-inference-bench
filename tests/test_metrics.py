@@ -49,7 +49,7 @@ class TestMetrics(unittest.TestCase):
 
     def test_trace_parser(self):
         fake_events = [
-            {"ph": "X", "cat": "kernel", "name": "rocblas_gemm_f16", "dur": 500.0},
+            {"ph": "X", "cat": "kernel", "name": "cutlass_gemm_f16", "dur": 500.0},
             {"ph": "X", "cat": "kernel", "name": "flash_attn_fwd", "dur": 300.0},
             {"ph": "X", "cat": "kernel", "name": "fused_rmsnorm", "dur": 100.0},
             {"ph": "X", "cat": "kernel", "name": "memcpy_async", "dur": 100.0},

@@ -11,7 +11,7 @@ import sys
 
 def classify_kernel(name: str) -> str:
     n = name.lower()
-    if any(k in n for k in ("gemm", "rocblas", "hipblas", "cutlass", "cublas", "matmul", "ck_tile", "cijk")):
+    if any(k in n for k in ("gemm", "cublas", "cutlass", "matmul", "nvjet", "sm89", "ada", "ampere")):
         return "GEMM / Linear"
     if any(k in n for k in ("flash", "paged", "attn", "attention", "sdpa", "fmha")):
         return "Attention"
