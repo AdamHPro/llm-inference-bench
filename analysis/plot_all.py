@@ -1,6 +1,6 @@
 # Generate benchmark plots from CSV files in results/.
 # Runs locally with Apple M4 data now, and automatically generates the
-# MI300X plots (vLLM Pareto, profiler breakdown, Triton RMSNorm) once present.
+# NVIDIA L4 plots (vLLM Pareto, profiler breakdown, Triton RMSNorm) once present.
 
 import csv
 import os
@@ -79,7 +79,7 @@ def plot_m4_llamacpp():
 
 
 def plot_vllm_pareto():
-    rows = load_csv("results/amd_mi300x/vllm_bench.csv")
+    rows = load_csv("results/nvidia_l4/vllm_bench.csv")
     if not rows:
         return
 
@@ -108,21 +108,21 @@ def plot_vllm_pareto():
 
     ax1.set_xlabel("Output Throughput (tokens/s)")
     ax1.set_ylabel("Mean TPOT Latency (ms/token)")
-    ax1.set_title("MI300X vLLM — Latency vs Throughput (Pareto)\nLower-right is better")
+    ax1.set_title("NVIDIA L4 vLLM — Latency vs Throughput (Pareto)\nLower-right is better")
     ax1.legend()
 
     ax2.set_xlabel("Request Arrival Rate (req/s)")
     ax2.set_ylabel("Mean TTFT (ms)")
-    ax2.set_title("MI300X vLLM — Time To First Token")
+    ax2.set_title("NVIDIA L4 vLLM — Time To First Token")
     ax2.legend()
 
     plt.tight_layout()
-    plt.savefig(os.path.join(FIG_DIR, "mi300x_vllm_pareto.png"), dpi=160)
+    plt.savefig(os.path.join(FIG_DIR, "l4_vllm_pareto.png"), dpi=160)
     plt.close()
 
 
 def plot_profiler_breakdown():
-    rows = load_csv("results/amd_mi300x/profiler_breakdown.csv")
+    rows = load_csv("results/nvidia_l4/profiler_breakdown.csv")
     if not rows:
         return
 
@@ -137,14 +137,14 @@ def plot_profiler_breakdown():
                 va="center", fontsize=9, fontweight="bold")
     ax.set_xlim(0, max(pcts) * 1.25)
     ax.set_xlabel("Share of GPU Kernel Time (%)")
-    ax.set_title("MI300X vLLM — GPU Time Breakdown (PyTorch Profiler)")
+    ax.set_title("NVIDIA L4 vLLM — GPU Time Breakdown (PyTorch Profiler)")
     plt.tight_layout()
-    plt.savefig(os.path.join(FIG_DIR, "mi300x_profiler_breakdown.png"), dpi=160)
+    plt.savefig(os.path.join(FIG_DIR, "l4_profiler_breakdown.png"), dpi=160)
     plt.close()
 
 
 def plot_triton_rmsnorm():
-    rows = load_csv("results/amd_mi300x/triton_rmsnorm.csv")
+    rows = load_csv("results/nvidia_l4/triton_rmsnorm.csv")
     if not rows:
         return
 
@@ -168,10 +168,10 @@ def plot_triton_rmsnorm():
     ax.set_xscale("log", base=2)
     ax.set_xlabel("Batch Size (tokens, D = 4096, FP16)")
     ax.set_ylabel("Effective Memory Bandwidth (GB/s)")
-    ax.set_title("MI300X — Fused RMSNorm + Residual Add (Triton vs PyTorch)")
+    ax.set_title("NVIDIA L4 — Fused RMSNorm + Residual Add (Triton vs PyTorch)")
     ax.legend()
     plt.tight_layout()
-    plt.savefig(os.path.join(FIG_DIR, "mi300x_triton_rmsnorm.png"), dpi=160)
+    plt.savefig(os.path.join(FIG_DIR, "l4_triton_rmsnorm.png"), dpi=160)
     plt.close()
 
 
